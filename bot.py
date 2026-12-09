@@ -29,6 +29,7 @@ bot = commands.Bot(command_prefix="!", intents=intents)
 
 CONFIG_FILE = "daily_zodiac_config.json"
 TW_TZ = datetime.timezone(datetime.timedelta(hours=8))
+FOOTER_HINT = "💡 在訊息欄輸入 / 即可呼叫：/運勢、/塔羅、/星座、/每日星座、/問答"
 
 # (等級, 說明, 顏色)
 FORTUNES = [
@@ -219,19 +220,18 @@ def build_daily_zodiac_embed(date_str: str) -> discord.Embed:
     daily_results = []
 
     for label, short_name, _ in ZODIAC_LIST:
-        emoji_name = label.split("（")[0]  # 例如 "♈ 白羊座"
+        emoji_name = label.split("（")[0]
         score = rng.randint(3, 5)
         color = rng.choice(LUCKY_COLORS)
         note = rng.choice(ZODIAC_DAILY_ONE_LINER)
         daily_results.append((score, emoji_name, color, note))
 
-    # 依星星數高到低排序，選出今日運勢王
     sorted_results = sorted(daily_results, key=lambda x: x[0], reverse=True)
     top_sign = sorted_results[0][1]
 
     embed = discord.Embed(
         title=f"🌟 {date_str} 每日 12 星座運勢總覽",
-        description=f"👑 **今日好運王：{top_sign}**\n想看個人愛情／事業／財運詳解，可使用 `/星座` 查詢！",
+        description=f"👑 **今日好運王：{top_sign}**\n想看個人愛情／事業／財運詳解，請輸入 `/星座` 查詢！",
         color=discord.Color.gold(),
     )
 
@@ -239,13 +239,12 @@ def build_daily_zodiac_embed(date_str: str) -> discord.Embed:
     for score, emoji_name, color, note in daily_results:
         lines.append(f"**{emoji_name}**｜{star_bar(score)}｜幸運色：{color}\n└ {note}")
 
-    # 分成上下兩欄避免超過 Discord 單一欄位 1024 字上限
     embed.add_field(name="✨ 上半年星座（白羊～處女）", value="\n".join(lines[:6]), inline=False)
     embed.add_field(name="🌙 下半年星座（天秤～雙魚）", value="\n".join(lines[6:]), inline=False)
+    embed.set_footer(text=FOOTER_HINT)
     return embed
 
 
-# 每天台灣時間 08:00 自動推播每日星座
 @tasks.loop(time=datetime.time(hour=8, minute=0, tzinfo=TW_TZ))
 async def daily_zodiac_task():
     today_str = get_tw_today()
@@ -275,6 +274,13 @@ async def on_ready():
     synced = await bot.tree.sync()
     if not daily_zodiac_task.is_running():
         daily_zodiac_task.start()
+
+    # 設定機器人狀態列提示大家輸入 /
+    activity = discord.Activity(
+        type=discord.ActivityType.playing,
+        name="輸入 / 開始占卜",
+    )
+    await bot.change_presence(activity=activity)
     print(f"已登入為 {bot.user}，共同步 {len(synced)} 個斜線指令！")
 
 
@@ -356,6 +362,7 @@ async def horoscope(interaction: discord.Interaction, 星座: str):
     embed.add_field(name="🤝 速配星座", value=match_sign, inline=True)
     embed.add_field(name="🎨 幸運色", value=lucky_color, inline=True)
     embed.add_field(name="🎒 幸運小物", value=lucky_item, inline=True)
+    embed.set_footer(text=FOOTER_HINT)
 
     await interaction.response.send_message(embed=embed)
 
@@ -375,6 +382,7 @@ async def fortune(interaction: discord.Interaction):
     embed.add_field(name="🎨 幸運色", value=lucky_color, inline=True)
     embed.add_field(name="🔢 幸運數字", value=str(lucky_number), inline=True)
     embed.add_field(name="💡 今日建議", value=tip, inline=False)
+    embed.set_footer(text=FOOTER_HINT)
     await interaction.response.send_message(embed=embed)
 
 
@@ -417,6 +425,7 @@ async def tarot(
         embed.add_field(name="抽出的牌", value=card_title, inline=False)
         embed.add_field(name="牌義解析", value=meaning, inline=False)
 
+    embed.set_footer(text=FOOTER_HINT)
     await interaction.response.send_message(embed=embed)
 
 
@@ -430,6 +439,7 @@ async def ask_yes_no(interaction: discord.Interaction, 問題: str):
     )
     embed.add_field(name="你的問題", value=問題, inline=False)
     embed.add_field(name="占卜指引", value=f"**{verdict}**\n{reason}", inline=False)
+    embed.set_footer(text=FOOTER_HINT)
     await interaction.response.send_message(embed=embed)
 
 
