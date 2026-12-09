@@ -217,13 +217,13 @@ def draw_single_tarot():
 
 def build_daily_zodiac_embed(date_str: str) -> discord.Embed:
     rng = random.Random(f"daily-all-{date_str}")
+    unique_notes = rng.sample(ZODIAC_DAILY_ONE_LINER, k=len(ZODIAC_LIST))
     daily_results = []
 
-    for label, short_name, _ in ZODIAC_LIST:
+    for (label, short_name, _), note in zip(ZODIAC_LIST, unique_notes):
         emoji_name = label.split("（")[0]
-        score = rng.randint(3, 5)
+        score = rng.randint(2, 5)
         color = rng.choice(LUCKY_COLORS)
-        note = rng.choice(ZODIAC_DAILY_ONE_LINER)
         daily_results.append((score, emoji_name, color, note))
 
     sorted_results = sorted(daily_results, key=lambda x: x[0], reverse=True)
@@ -275,13 +275,29 @@ async def on_ready():
     if not daily_zodiac_task.is_running():
         daily_zodiac_task.start()
 
-    # 設定機器人狀態列提示大家輸入 /
     activity = discord.Activity(
         type=discord.ActivityType.playing,
         name="輸入 / 開始占卜",
     )
     await bot.change_presence(activity=activity)
     print(f"已登入為 {bot.user}，共同步 {len(synced)} 個斜線指令！")
+
+
+@bot.event
+async def on_message(message: discord.Message):
+    if message.author.bot:
+        return
+
+    content = message.content.strip().lower()
+    if content in ["占卜", "指令", "幫助", "!help", "/"]:
+        await message.reply(
+            "🔮 占卜指令都在斜線選單裡喔！\n"
+            "請直接在下方訊息欄輸入 **`/`**，就會跳出 **`/運勢`、`/塔羅`、`/星座`、`/每日星座`、`/問答`** 可以點選～",
+            mention_author=False,
+        )
+        return
+
+    await bot.process_commands(message)
 
 
 @bot.tree.command(name="設定每日星座頻道", description="設定每天早上 08:00 自動播報每日 12 星座運勢的頻道")
